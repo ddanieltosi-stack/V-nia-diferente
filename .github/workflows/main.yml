@@ -1,14 +1,13 @@
-
-name: Gerar APK da Vania
+name: Build APK Vania
 
 on:
+  push:
+    branches: [ main, principal ]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   build:
+    name: construir
     runs-on: ubuntu-latest
 
     steps:
@@ -18,32 +17,36 @@ jobs:
       - name: Preparar Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Instalar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Instalar SDK 35
+      - name: Instalar SDK 35 e Build Tools
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extrair projeto
         run: |
-          unzip -q Vania_Android_1_1_Com_Build_Nuvem.zip
-          cd Vania_Android_1_1
-          gradle --no-daemon assembleDebug
+          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            unzip -o "$ZIP_FILE" -d projeto_extraido
+          fi
+
+      - name: Compilar APK Debug
+        run: |
+          GRADLEW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "Erro: gradlew nao encontrado no repositorio ou dentro do zip."
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Vania-debug-APK
-          path: Vania_Android_1_1/app/build/outputs/apk/debug/app-debug.apk
+          name: Vania-Debug-APK
+          path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
-          retention-days: 14

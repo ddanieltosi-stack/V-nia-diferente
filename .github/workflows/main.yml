@@ -27,22 +27,29 @@ jobs:
 
       - name: Extrair projeto
         run: |
-          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
-          if [ -n "$ZIP_FILE" ]; then
-            unzip -o "$ZIP_FILE" -d projeto_extraido
-          fi
+          mkdir -p projeto_extraido
+          find . -maxdepth 2 -name "*.zip" -exec unzip -o "{}" -d projeto_extraido \;
+          find projeto_extraido -maxdepth 5
 
       - name: Compilar APK Debug
         run: |
-          GRADLEW_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
-          if [ -z "$GRADLEW_PATH" ]; then
-            echo "Erro: gradlew nao encontrado no repositorio ou dentro do zip."
-            exit 1
+          GRADLEW_PATH=$(find . -maxdepth 10 -name "gradlew" 2>/dev/null | head -n 1)
+          if [ -n "$GRADLEW_PATH" ]; then
+            PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+            cd "$PROJECT_DIR"
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+          else
+            BUILD_GRADLE=$(find . -maxdepth 10 -name "build.gradle*" 2>/dev/null | head -n 1)
+            if [ -n "$BUILD_GRADLE" ]; then
+              PROJECT_DIR=$(dirname "$BUILD_GRADLE")
+              cd "$PROJECT_DIR"
+              gradle assembleDebug --no-daemon
+            else
+              echo "Nenhum gradlew ou build.gradle encontrado."
+              exit 1
+            fi
           fi
-          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
